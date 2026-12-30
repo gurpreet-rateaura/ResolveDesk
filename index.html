@@ -37,7 +37,7 @@ li{display:flex;justify-content:space-between;margin:4px 0}ul{padding:0;max-heig
 </main>
 
 <dialog id="login"><form onsubmit="login(event)"><h2>Sign in</h2>
-<label>https://script.google.com/macros/s/AKfycbwYBngNAcd2gavSCvSNeK8wXpr0cINTF2GBXeqUuzMiu2987j52koNq-cdG8xfEYbvx/exec<input id="url" type="url" required></label><br>
+<label>Apps Script web app URL<input id="url" type="url" required></label><br>
 <label>Access key<input id="key" type="password" required></label>
 <div class="act"><button class="main">Sign in</button></div></form></dialog>
 
@@ -122,7 +122,7 @@ function csv(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[k.concat('ageingDays').join(','),...filtered().map(d=>k.map(x=>q(d[x])).concat(days(d)).join(','))].join('\n')],{type:'text/csv'}));a.download='disputes-'+today()+'.csv';a.click();
 }
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-$('url').value=localStorage.url||'';render();
+$('url').value=localStorage.url||'https://script.google.com/macros/s/AKfycbwYBngNAcd2gavSCvSNeK8wXpr0cINTF2GBXeqUuzMiu2987j52koNq-cdG8xfEYbvx/exec';render();
 if(sessionStorage.key)api('list').then(ok=>{if(!ok)$('login').showModal()});else $('login').showModal();
 $('login').oncancel=e=>e.preventDefault();
 </script></body></html>
