@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rateaura ResolveDesk</title><link rel="icon" href="logo.jpeg">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0b4c8c;--blue:#0292cf;--cyan:#14bce0;--orange:#ff7d1f;--bg:#f3f8fb;--line:#d5e3ed;--red:#b42318;--green:#067647}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#17324a;font:16px 'Source Sans 3',system-ui,sans-serif}
+header{background:#fff;border-bottom:5px solid var(--cyan);padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header img{height:54px}h1{margin:0;font-size:22px;color:var(--navy);flex:1}
+main{padding:20px}button{font:inherit;font-weight:600;border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:6px;padding:7px 14px;cursor:pointer}
+button.main{background:var(--navy);color:#fff}button.new{background:var(--orange);border-color:var(--orange);color:#1d1205}button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid var(--orange)}
+.sum{display:flex;gap:36px;flex-wrap:wrap;margin-bottom:18px}.sum b{display:block;font-size:28px;color:var(--navy)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bar input{flex:1;min-width:200px}
+.wrap{overflow-x:auto;background:#fff;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#e7f1f8;color:var(--navy)}
+small{display:block;color:#5b7286;max-width:240px;white-space:normal}
+.loss{color:var(--red);font-weight:700}.ok{color:var(--green);font-weight:700}
+.age{padding:2px 9px;border-radius:20px;font-weight:700;background:#d9f4fb}.age.mid{background:#ffe3cc}.age.old{background:#fbd5d1;color:var(--red)}
+input,select,textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit}
+label{display:block;font-weight:600}
+dialog{border:0;border-top:5px solid var(--cyan);border-radius:8px;width:min(640px,94vw);padding:20px}dialog::backdrop{background:#0b4c8c88}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.full{grid-column:1/-1}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+li{display:flex;justify-content:space-between;margin:4px 0}ul{padding:0;max-height:160px;overflow:auto}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:#17324a;color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:9}
+</style></head><body>
+<header><img src="logo.jpeg" alt="Rateaura"><h1>ResolveDesk</h1>
+<button onclick="openMaster()">Master lists</button><button class="new" onclick="openEntry()">New dispute</button>
+<button onclick="api('list')">Refresh</button></header>
+<main>
+<div class="sum" id="sum"></div>
+<div class="bar"><button data-t="Open">Open</button><button data-t="Closed">Closed</button><button data-t="All">All</button>
+<input id="search" placeholder="Search reference, agent or supplier" oninput="render()"><button onclick="csv()">Download CSV</button></div>
+<div class="wrap"><table><thead><tr><th>Reference</th><th>Agent / Supplier</th><th>Check-in</th><th>Side</th><th>Opened</th><th>Ageing</th><th>Dispute amount</th><th>Potential loss</th><th>Status</th><th>Actual loss</th><th>Action</th></tr></thead><tbody id="body"></tbody></table></div>
+</main>
+
+<dialog id="entry"><form id="f" onsubmit="saveEntry(event)"><h2 id="etitle"></h2><div class="grid">
+<label>Rateaura reference no<input name="ref" required></label>
+<label>Agent<select name="agent" required></select></label>
+<label>Supplier<select name="supplier" required></select></label>
+<label>Check-in date<input type="date" name="checkin" required></label>
+<label>Dispute from<select name="side" required><option value="">Select</option><option>Agent</option><option>Supplier</option></select></label>
+<label>Dispute open date<input type="date" name="openDate" required></label>
+<label>Dispute amount (USD)<input type="number" name="amount" min="0" step="0.01" required></label>
+<label>Payable to supplier, not recovered (USD)<input type="number" name="supplierCharge" min="0" step="0.01" oninput="calc()"></label>
+<label>Compensation (USD)<input type="number" name="compensation" min="0" step="0.01" oninput="calc()"></label>
+<div class="full loss" id="pot"></div>
+<label class="full">Remarks<textarea name="remarks" rows="3"></textarea></label></div>
+<div class="act"><button type="button" onclick="entry.close()">Cancel</button><button class="main">Save dispute</button></div></form></dialog>
+
+<dialog id="closer"><form id="c" onsubmit="closeIt(event)"><h2 id="ctitle"></h2><div class="grid">
+<label>Actual loss (USD), 0 if fully recovered<input type="number" name="actualLoss" min="0" step="0.01" required></label>
+<label>Close date<input type="date" name="closeDate" required></label>
+<label class="full">Closing remarks<textarea name="closeRemarks" rows="2"></textarea></label></div>
+<div class="act"><button type="button" onclick="closer.close()">Cancel</button><button class="main">Close dispute</button></div></form></dialog>
+
+<dialog id="master"><h2>Master lists</h2><div class="grid" id="lists"></div><div class="act"><button onclick="master.close()">Done</button></div></dialog>
+<div id="msg" role="status"></div>
+
+<script>
+// Paste your Apps Script web app URL (ends in /exec) between the quotes.
+const API_URL='https://script.google.com/macros/s/AKfycbwYBngNAcd2gavSCvSNeK8wXpr0cINTF2GBXeqUuzMiu2987j52koNq-cdG8xfEYbvx/exec';
+const $=id=>document.getElementById(id);
+let db={disputes:[],agents:[],suppliers:[]},tab='Open',current,busy=false;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const inr=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const today=()=>new Date().toLocaleDateString('en-CA');
+const days=d=>Math.max(0,Math.round((new Date(d.status==='Closed'?d.closeDate:today())-new Date(d.openDate))/864e5));
+function say(t){const m=$('msg');m.textContent=t;(document.querySelector('dialog[open]')||document.body).append(m);m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',t.startsWith('Not saved')?20000:3500)}
+async function api(action,extra={}){
+  if(busy)return false;busy=true;say('Working…');
+  try{
+    const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,...extra})});
+    const text=await r.text();let j;
+    try{j=JSON.parse(text)}catch(x){
+      const page=new DOMParser().parseFromString(text,'text/html');
+      page.querySelectorAll('style,script').forEach(n=>n.remove());
+      throw new Error('Google returned a web page (code '+r.status+'): '+(page.title+' '+page.body.textContent).replace(/\s+/g,' ').trim().slice(0,220));
+    }if(!j.ok)throw new Error(j.error);
+    db=j;render();say(action==='list'?'Up to date':'Saved');return true;
+  }catch(e){say('Not saved or loaded: '+e.message);return false}
+  finally{busy=false}
+}
+function filtered(){const q=$('search').value.toLowerCase();return db.disputes.filter(d=>(tab==='All'||d.status===tab)&&[d.ref,d.agent,d.supplier].join(' ').toLowerCase().includes(q)).sort((a,b)=>days(b)-days(a))}
+function render(){
+  const open=db.disputes.filter(d=>d.status==='Open'),total=(a,k)=>a.reduce((s,d)=>s+Number(d[k]||0),0);
+  $('sum').innerHTML=[['Open disputes',open.length],['Open dispute amount',inr(total(open,'amount'))],['Potential loss (open)',inr(total(open,'potential'))],['Open over 30 days',open.filter(d=>days(d)>30).length],['Actual loss (closed)',inr(total(db.disputes,'actualLoss'))]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+  document.querySelectorAll('[data-t]').forEach(b=>b.className=b.dataset.t===tab?'on':'');
+  $('body').innerHTML=filtered().map(d=>{const a=days(d),c=d.status==='Closed',id=esc(d.id);return `<tr>
+  <td><b>${esc(d.ref)}</b><small>${esc(d.remarks)}</small></td><td>${esc(d.agent)}<small>${esc(d.supplier)}</small></td><td>${esc(d.checkin)}</td><td>${esc(d.side)}</td><td>${esc(d.openDate)}</td>
+  <td><span class="age ${a>30?'old':a>7?'mid':''}">${a} days</span></td><td>${inr(d.amount)}</td><td class="${d.potential>0?'loss':''}">${inr(d.potential)}</td><td>${esc(d.status)}<small>${esc(d.closeDate)}</small></td>
+  <td>${!c?'':d.actualLoss>0?`<span class="loss">Loss ${inr(d.actualLoss)}</span>`:'<span class="ok">Fully recovered</span>'}<small>${esc(d.closeRemarks)}</small></td>
+  <td>${c?`<button onclick="reopen('${id}')">Reopen</button>`:`<button class="main" onclick="openClose('${id}')">Close</button> <button onclick="openEntry('${id}')">Edit</button>`}</td></tr>`}).join('')||'<tr><td colspan="11">No disputes here. Add names in Master lists, then select New dispute.</td></tr>';
+}
+const find=id=>db.disputes.find(d=>d.id===id);
+function openEntry(id){
+  current=id?find(id):{openDate:today(),status:'Open'};const f=$('f');f.reset();
+  for(const [n,l] of [['agent',db.agents],['supplier',db.suppliers]])f[n].innerHTML='<option value="">Select</option>'+[...new Set([...l,current[n]].filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('');
+  for(const el of f.elements)if(el.name)el.value=current[el.name]??'';
+  $('etitle').textContent=id?'Edit dispute':'New dispute';calc();$('entry').showModal();
+}
+function calc(){const f=$('f');$('pot').textContent='Potential loss: '+inr(+f.supplierCharge.value+ +f.compensation.value)}
+async function saveEntry(e){e.preventDefault();const d={...current,...Object.fromEntries(new FormData($('f')))};d.ref=d.ref.trim();d.potential=+d.supplierCharge+ +d.compensation;if(await api('save',{data:d}))$('entry').close()}
+function openClose(id){current=find(id);$('c').reset();$('c').closeDate.value=today();$('c').closeDate.min=current.openDate;$('ctitle').textContent='Close '+current.ref;$('closer').showModal()}
+async function closeIt(e){e.preventDefault();if(await api('save',{data:{...current,...Object.fromEntries(new FormData($('c'))),status:'Closed'}}))$('closer').close()}
+function reopen(id){const b=event.target;if(b.textContent!=='Confirm reopen'){b.textContent='Confirm reopen';return}api('save',{data:{...find(id),status:'Open',closeDate:'',actualLoss:'',closeRemarks:''}})}
+function openMaster(){drawLists();$('master').showModal()}
+function drawLists(){$('lists').innerHTML=['Agents','Suppliers'].map(l=>`<div><h3>${l}</h3><textarea id="add${l}" rows="3" placeholder="One name per line (paste many at once)"></textarea><button onclick="addNames('${l}')">Add ${l.toLowerCase()}</button><ul>${db[l.toLowerCase()].map((n,i)=>`<li>${esc(n)}<button onclick="removeName('${l}',${i})">Remove</button></li>`).join('')}</ul></div>`).join('')}
+async function addNames(l){const names=$('add'+l).value.split('\n').map(s=>s.trim()).filter(Boolean);if(names.length&&await api('addNames',{list:l,names}))drawLists()}
+async function removeName(l,i){if(await api('removeName',{list:l,name:db[l.toLowerCase()][i]}))drawLists()}
+function csv(){
+  const k=['ref','agent','supplier','checkin','side','openDate','amount','supplierCharge','compensation','potential','remarks','status','closeDate','actualLoss','closeRemarks'];
+  const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[k.concat('ageingDays').join(','),...filtered().map(d=>k.map(x=>q(d[x])).concat(days(d)).join(','))].join('\n')],{type:'text/csv'}));a.download='disputes-'+today()+'.csv';a.click();
+}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+render();api('list');
+</script></body></html>
